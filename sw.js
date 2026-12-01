@@ -1,7 +1,8 @@
 /* Service Worker · Familienreise 2026/27
    Speichert die App für die Offline-Nutzung. Kartenkacheln werden beim Ansehen zwischengespeichert. */
-const VERSION = "reise-2027-v1";
+const VERSION = "reise-2027-v2";
 const TILES = "reise-2027-tiles";
+const PICS = "reise-2027-fotos";
 const CORE = ["./", "./index.html", "./manifest.json", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
@@ -10,7 +11,7 @@ self.addEventListener("install", e => {
 
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== TILES).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== TILES && k !== PICS).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -29,6 +30,17 @@ self.addEventListener("fetch", e => {
         if (res.ok) { c.put(req, res.clone()); trim(c, 800); }
         return res;
       } catch (err) { return Response.error(); }
+    }));
+    return;
+  }
+
+  // Fotos der Sehenswürdigkeiten (Wikimedia): einmal laden, dann offline verfügbar
+  if (url.hostname === "upload.wikimedia.org") {
+    e.respondWith(caches.open(PICS).then(async c => {
+      const hit = await c.match(req);
+      if (hit) return hit;
+      try { const res = await fetch(req); if (res.ok || res.type === "opaque") { c.put(req, res.clone()); trim(c, 400); } return res; }
+      catch (err) { return Response.error(); }
     }));
     return;
   }
